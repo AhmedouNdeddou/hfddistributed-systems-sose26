@@ -1,0 +1,129 @@
+﻿services:
+  # ===== 1. MQTT-BROKER (Aufgabe 3) =====
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: mosquitto
+    ports:
+      - "1883:1883"
+    networks:
+      - car-network
+    restart: unless-stopped
+
+  # ===== 2. RPC-SERVER (gRPC – Aufgabe 2) =====
+  rpc-server:
+    build:
+      context: .
+      dockerfile: Dockerfile.rpc-server
+    ports:
+      - "9090:9090"
+    networks:
+      - car-network
+    volumes:
+      - rpc-data:/app/data
+    restart: unless-stopped
+
+  # ===== 3. CCU (UDP + HTTP + gRPC – Aufgabe 1+2) =====
+  ccu:
+    build:
+      context: .
+      dockerfile: Dockerfile.ccu
+    ports:
+      - "8080:8080"
+      - "5005:5005/udp"
+    networks:
+      - car-network
+    depends_on:
+      - rpc-server
+    environment:
+      - RPC_HOST=rpc-server
+      - RPC_PORT=9090
+    restart: unless-stopped
+
+  # ===== 4. MQTT-CCU (MQTT + gRPC – Aufgabe 3+2) =====
+  ccu-mqtt:
+    image: eclipse-temurin:17-jdk-alpine
+    working_dir: /app
+    volumes:
+      - ./target/connected-cars-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8081:8080"
+    command: ["java", "-cp", "app.jar", "ccu.CCUReceiverMQTT"]
+    environment:
+      - MQTT_BROKER=tcp://mosquitto:1883
+      - RPC_HOST=rpc-server
+      - RPC_PORT=9090
+    networks:
+      - car-network
+    depends_on:
+      - rpc-server
+      - mosquitto
+    restart: unless-stopped
+
+
+
+  # ===== 6. MQTT-SENSOREN (Aufgabe 3) =====
+  sensor-tank-mqtt:
+    image: eclipse-temurin:17-jdk-alpine
+    working_dir: /app
+    volumes:
+      - ./target/connected-cars-1.0-SNAPSHOT.jar:/app/app.jar
+    command: ["java", "-cp", "app.jar", "sensor.MQTTSensor", "Tank", "Tank"]
+    environment:
+      - MQTT_BROKER=tcp://mosquitto:1883
+    networks:
+      - car-network
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+
+  sensor-speed-mqtt:
+    image: eclipse-temurin:17-jdk-alpine
+    working_dir: /app
+    volumes:
+      - ./target/connected-cars-1.0-SNAPSHOT.jar:/app/app.jar
+    command: ["java", "-cp", "app.jar", "sensor.MQTTSensor", "Speed", "Speed"]
+    environment:
+      - MQTT_BROKER=tcp://mosquitto:1883
+    networks:
+      - car-network
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+
+  sensor-odometer-mqtt:
+    image: eclipse-temurin:17-jdk-alpine
+    working_dir: /app
+    volumes:
+      - ./target/connected-cars-1.0-SNAPSHOT.jar:/app/app.jar
+    command: ["java", "-cp", "app.jar", "sensor.MQTTSensor", "Odometer", "Odometer"]
+    environment:
+      - MQTT_BROKER=tcp://mosquitto:1883
+    networks:
+      - car-network
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+
+  sensor-traffic-mqtt:
+    image: eclipse-temurin:17-jdk-alpine
+    working_dir: /app
+    volumes:
+      - ./target/connected-cars-1.0-SNAPSHOT.jar:/app/app.jar
+    command: ["java", "-cp", "app.jar", "sensor.MQTTSensor", "Traffic", "Traffic"]
+    environment:
+      - MQTT_BROKER=tcp://mosquitto:1883
+    networks:
+      - car-network
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+
+# ===== NETZWERK (MUSS AM ENDE STEHEN!) =====
+networks:
+  car-network:
+    driver: bridge
+
+# ===== VOLUMES =====
+volumes:
+  rpc-data:
+    driver: local

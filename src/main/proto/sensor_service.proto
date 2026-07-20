@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package rpc;
+
+// Nachricht für Sensordaten
+message SensorData {
+  string sensorId = 1;
+  string type = 2;
+  double value = 3;
+  string unit = 4;
+  string timestamp = 5;  // ISO-8601 Format
+}
+
+// Anfrage: mehrere Sensordaten auf einmal
+message SensorUpdateRequest {
+  repeated SensorData data = 1;
+}
+
+// Antwort vom Server
+message SensorUpdateResponse {
+  bool success = 1;
+  string message = 2;
+  int32 receivedCount = 3;
+}
+
+// Service-Definition
+service SensorService {
+  rpc SendSensorData (SensorUpdateRequest) returns (SensorUpdateResponse);
+}

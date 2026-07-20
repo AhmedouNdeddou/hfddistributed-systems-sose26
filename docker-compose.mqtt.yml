@@ -1,0 +1,53 @@
+﻿services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: mosquitto
+    ports:
+      - "1883:1883"
+    networks:
+      - car-network
+
+  sensor-tank-mqtt:
+    image: eclipse-temurin:17-jdk-alpine
+    working_dir: /app
+    volumes:
+      - ./target/connected-cars-1.0-SNAPSHOT.jar:/app/app.jar
+    command: ["java", "-cp", "app.jar", "sensor.MQTTSensor", "Tank", "Tank"]
+    environment:
+      - MQTT_BROKER=tcp://mosquitto:1883
+    networks:
+      - car-network
+    depends_on:
+      - mosquitto
+
+  sensor-speed-mqtt:
+    image: eclipse-temurin:17-jdk-alpine
+    working_dir: /app
+    volumes:
+      - ./target/connected-cars-1.0-SNAPSHOT.jar:/app/app.jar
+    command: ["java", "-cp", "app.jar", "sensor.MQTTSensor", "Speed", "Speed"]
+    environment:
+      - MQTT_BROKER=tcp://mosquitto:1883
+    networks:
+      - car-network
+    depends_on:
+      - mosquitto
+
+  ccu-mqtt:
+    image: eclipse-temurin:17-jdk-alpine
+    working_dir: /app
+    volumes:
+      - ./target/connected-cars-1.0-SNAPSHOT.jar:/app/app.jar
+    ports:
+      - "8081:8080"
+    command: ["java", "-cp", "app.jar", "ccu.CCUReceiverMQTT"]
+    environment:
+      - MQTT_BROKER=tcp://mosquitto:1883
+    networks:
+      - car-network
+    depends_on:
+      - mosquitto
+
+networks:
+  car-network:
+    driver: bridge
